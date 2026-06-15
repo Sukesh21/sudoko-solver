@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>AI Sudoku Solver + Supabase</title>
+
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Segoe UI;
+}
+
+
+body{
+
+min-height:100vh;
+
+background:linear-gradient(135deg,#667eea,#764ba2);
+
+display:flex;
+
+justify-content:center;
+
+align-items:center;
+
+}
+
+
+.container{
+
+background:#ffffff25;
+
+backdrop-filter:blur(15px);
+
+padding:30px;
+
+border-radius:25px;
+
+box-shadow:0 20px 50px #0005;
+
+text-align:center;
+
+}
+
+
+
+h1{
+
+color:white;
+
+margin-bottom:20px;
+
+}
+
+
+
+#board{
+
+display:grid;
+
+grid-template-columns:repeat(9,45px);
+
+gap:5px;
+
+}
+
+
+
+input{
+
+width:45px;
+
+height:45px;
+
+border:none;
+
+border-radius:8px;
+
+text-align:center;
+
+font-size:22px;
+
+font-weight:bold;
+
+background:white;
+
+}
+
+
+
+input:focus{
+
+background:#ffe082;
+
+}
+
+
+
+.solved{
+
+background:#00e676!important;
+
+color:white;
+
+animation:pop .3s;
+
+}
+
+
+
+@keyframes pop{
+
+50%{
+
+transform:scale(1.2);
+
+}
+
+}
+
+
+
+button{
+
+margin:15px;
+
+padding:14px 30px;
+
+border:none;
+
+border-radius:25px;
+
+cursor:pointer;
+
+font-size:18px;
+
+color:white;
+
+}
+
+
+
+.solve{
+
+background:#00c853;
+
+}
+
+
+.reset{
+
+background:#ff1744;
+
+}
+
+
+
+</style>
+
+
+</head>
+
+
+
+<body>
+
+
+
+<div class="container">
+
+
+<h1>🧠 Sudoku AI Solver</h1>
+
+
+<div id="board"></div>
+
+
+<button class="solve" onclick="solveSudoku()">
+RUN 🚀
+</button>
+
+
+<button class="reset" onclick="resetBoard()">
+RESET
+</button>
+
+
+</div>
+
+
+
+
+
+
+
+<script>
+
+
+
+// =======================
+// SUPABASE CONFIG
+// =======================
+
+
+const SUPABASE_URL =
+"https://lsxlyyslxpahvfrvpjam.supabase.co/rest/v1/";
+
+
+const SUPABASE_ANON_KEY =
+"sb_publishable_Sr01zVfRh_e6OXDZmERtuQ_p_tnp32t";
+
+
+
+const client =
+supabase.createClient(
+SUPABASE_URL,
+SUPABASE_ANON_KEY
+);
+
+
+
+
+// =======================
+// CREATE 81 INPUTS
+// =======================
+
+
+let board=document.getElementById("board");
+
+
+
+for(let i=0;i<81;i++){
+
+
+let input=document.createElement("input");
+
+
+input.type="number";
+
+input.min=1;
+
+input.max=9;
+
+
+input.id="box"+i;
+
+
+
+board.appendChild(input);
+
+
+}
+
+
+
+
+
+
+
+function getGrid(){
+
+
+let grid=[];
+
+
+
+for(let i=0;i<9;i++){
+
+
+let row=[];
+
+
+
+for(let j=0;j<9;j++){
+
+
+
+let value=document.getElementById(
+"box"+(i*9+j)
+).value;
+
+
+
+row.push(value==""?0:Number(value));
+
+
+}
+
+
+grid.push(row);
+
+
+}
+
+
+return grid;
+
+}
+
+
+
+
+
+
+
+function isSafe(grid,row,col,num){
+
+
+
+for(let i=0;i<9;i++){
+
+
+if(grid[row][i]==num)
+
+return false;
+
+
+
+if(grid[i][col]==num)
+
+return false;
+
+
+}
+
+
+
+let x=row-row%3;
+
+let y=col-col%3;
+
+
+
+for(let i=0;i<3;i++){
+
+
+for(let j=0;j<3;j++){
+
+
+if(grid[x+i][y+j]==num)
+
+return false;
+
+
+}
+
+
+}
+
+
+
+return true;
+
+}
+
+
+
+
+
+
+
+
+function solve(grid){
+
+
+
+for(let row=0;row<9;row++){
+
+
+for(let col=0;col<9;col++){
+
+
+
+if(grid[row][col]==0){
+
+
+
+for(let num=1;num<=9;num++){
+
+
+
+if(isSafe(grid,row,col,num)){
+
+
+
+grid[row][col]=num;
+
+
+
+if(solve(grid))
+
+return true;
+
+
+
+grid[row][col]=0;
+
+
+}
+
+
+}
+
+
+
+return false;
+
+
+
+}
+
+
+}
+
+
+
+}
+
+
+
+return true;
+
+
+
+}
+
+
+
+
+
+
+
+
+
+async function saveData(original,solution){
+
+
+
+let {error}=await client
+
+.from("sudoku_history")
+
+.insert([{
+
+puzzle:JSON.stringify(original),
+
+solution:JSON.stringify(solution)
+
+}]);
+
+
+
+if(error)
+
+console.log(error);
+
+else
+
+console.log("Saved to Supabase");
+
+
+}
+
+
+
+
+
+
+
+
+
+
+async function solveSudoku(){
+
+
+
+let grid=getGrid();
+
+
+
+let original=JSON.parse(
+JSON.stringify(grid)
+);
+
+
+
+if(solve(grid)){
+
+
+
+for(let i=0;i<9;i++){
+
+
+for(let j=0;j<9;j++){
+
+
+let box=document.getElementById(
+"box"+(i*9+j)
+);
+
+
+box.value=grid[i][j];
+
+
+box.classList.add("solved");
+
+
+
+await wait(30);
+
+
+
+}
+
+
+}
+
+
+
+
+
+saveData(original,grid);
+
+
+
+alert("Sudoku Solved & Saved 🎉");
+
+
+
+}
+
+else{
+
+
+alert("Invalid Puzzle ❌");
+
+
+}
+
+
+
+}
+
+
+
+
+
+
+
+function wait(ms){
+
+return new Promise(
+resolve=>setTimeout(resolve,ms)
+);
+
+}
+
+
+
+
+
+
+
+function resetBoard(){
+
+
+for(let i=0;i<81;i++){
+
+
+let box=document.getElementById(
+"box"+i
+);
+
+
+box.value="";
+
+
+box.classList.remove("solved");
+
+
+}
+
+
+}
+
+
+
+</script>
+
+
+
+</body>
+
+</html>
